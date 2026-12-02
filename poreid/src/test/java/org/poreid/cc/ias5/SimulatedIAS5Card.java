@@ -62,6 +62,23 @@ public final class SimulatedIAS5Card extends Card {
     private int mseAlgorithm = -1;
     private int mseKey = -1;
     private byte[] hash;
+    private boolean secureMessaging;
+    private byte[] kifd;
+    public static final byte[] KICC = new byte[97];
+    static {
+        KICC[0] = 0x04;
+        for (int i = 1; i < KICC.length; i++) {
+            KICC[i] = (byte) (i * 3);
+        }
+    }
+
+    public boolean isSecureMessaging() {
+        return secureMessaging;
+    }
+
+    public byte[] getKifd() {
+        return kifd;
+    }
 
     public SimulatedIAS5Card(PrivateKey authKey, PrivateKey signKey, byte[] atr) {
         this.authKey = authKey;
@@ -98,6 +115,15 @@ public final class SimulatedIAS5Card extends Card {
         byte[] data = c.getData();
         log.add(ins == 0x20 && data.length > 0 ? String.format("%02X%02X%02X%02X <pin>", c.getCLA(), ins, p1, p2) : Util.bytesToHex(c.getBytes()));
 
+        if (secureMessaging) {
+            if ((c.getCLA() & 0x0C) == 0x0C) { // APDU protegido (preparado pelo servidor)
+                return ins == 0x22 ? sw(0x9000) : ok(new byte[]{(byte) 0x99, 0x02, (byte) 0x90, 0x00, (byte) ins});
+            }
+            // um APDU em claro termina o secure messaging
+            secureMessaging = false;
+            return sw(0x6988);
+        }
+
         switch (ins) {
             case 0xA4:
                 return select(p1, p2, data);
@@ -114,7 +140,32 @@ public final class SimulatedIAS5Card extends Card {
                 return verify(p1, p2, data);
             case 0x24:
                 return changePin(p2, data);
+            case 0xCB: // GET DATA - parâmetros ECDH: A6 { 83 01 32 } 7F49 { tag }
+                if (application.equals(IAS5SpecificReferences.EID_AID) && data.length == 10 && (data[0] & 0xFF) == 0xA6) {
+                    byte[] r = new byte[10 + 4];
+                    r[0] = 0x7F;
+                    r[1] = 0x49;
+                    Arrays.fill(r, 10, r.length, data[8]);
+                    return ok(r);
+                }
+                return sw(0x6A88);
+            case 0x86: // GENERAL AUTHENTICATE (ECDH)
+                if (data.length > 4 && (data[0] & 0xFF) == 0x7C && (data[2] & 0xFF) == 0x85) {
+                    kifd = Arrays.copyOfRange(data, 4, 4 + (data[3] & 0xFF));
+                    secureMessaging = true;
+                    byte[] r = new byte[4 + KICC.length];
+                    r[0] = 0x7C;
+                    r[1] = (byte) (2 + KICC.length);
+                    r[2] = (byte) 0x86;
+                    r[3] = (byte) KICC.length;
+                    System.arraycopy(KICC, 0, r, 4, KICC.length);
+                    return ok(r);
+                }
+                return sw(0x6A80);
             case 0x22:
+                if (p1 == 0x41 && p2 == 0xA4 && Arrays.equals(data, new byte[]{(byte) 0x83, 0x01, 0x32, (byte) 0x80, 0x01, 0x4F})) {
+                    return sw(0x9000);
+                }
                 if (p1 == 0x41 && p2 == 0xB6 && data.length == 6) {
                     mseAlgorithm = data[2] & 0xFF;
                     mseKey = data[5] & 0xFF;

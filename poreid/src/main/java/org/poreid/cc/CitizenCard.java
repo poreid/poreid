@@ -116,16 +116,50 @@ public abstract class CitizenCard extends POReIDCard implements CitizenData{
     }
 
 
+    /**
+     * Obtém a morada do cidadão através do serviço de leitura remota do Estado (tal como o middleware oficial).
+     * Requer o PIN de morada e ligação à Internet ({@code morada.cartaodecidadao.pt} / {@code morada2.cartaodecidadao.pt}).
+     * Nos cartões IAS 1.01 (anteriores a 2014), que não suportam o protocolo, é lido o ficheiro de morada do chip.
+     * @param addressPinCode PIN de morada (apenas utilizado se a cache externa de PIN estiver permitida; caso contrário é pedido ao utilizador)
+     * @return morada
+     * @throws RemoteAddressException erro na leitura remota (ver {@link RemoteAddressException#getReason()})
+     */
     @Override
     public final CitizenCardAddressAttributes getAddress(byte[] addressPinCode) throws PinBlockedException, POReIDException, PinEntryCancelledException, PinTimeoutException {
         if (null != ccaa) {
             return ccaa;
         }
         
-        if (isCC2()) {
-            throw new POReIDException("No Cartão de Cidadão 2.0 a morada não está armazenada no cartão, apenas pode ser obtida online (serviço de leitura remota de morada).");
+        if (!supportsRemoteAddress()) {
+            return ccaa = getAddressFromChip(addressPinCode);
         }
-        return ccaa = new CitizenCardAddressAttributes(readFile(getFileDescription().ADDRESS, addressPinCode));
+        
+        RemoteAddressReader reader = new RemoteAddressReader(this);
+        return ccaa = isCC2() ? reader.readCC2(addressPinCode) : reader.readCC1(addressPinCode);
+    }
+    
+    
+    /**
+     * Lê a morada armazenada no chip (apenas Cartão de Cidadão 1.0). Desde 2023 as alterações de morada deixaram de ser
+     * gravadas no chip, pelo que esta morada pode estar desatualizada - utilize {@link #getAddress(byte[])}.
+     * @param addressPinCode PIN de morada (ver {@link #getAddress(byte[])})
+     * @return morada lida do chip
+     * @throws POReIDException se o cartão não tiver morada no chip (Cartão de Cidadão 2.0) ou erro na leitura
+     */
+    public final CitizenCardAddressAttributes getAddressFromChip(byte[] addressPinCode) throws PinBlockedException, POReIDException, PinEntryCancelledException, PinTimeoutException {
+        if (isCC2()) {
+            throw new POReIDException("No Cartão de Cidadão 2.0 a morada não está armazenada no cartão, apenas pode ser obtida online - utilize getAddress().");
+        }
+        return new CitizenCardAddressAttributes(readFile(getFileDescription().ADDRESS, addressPinCode));
+    }
+    
+    
+    /**
+     * Indica se o cartão suporta o protocolo de leitura remota da morada.
+     * @return true se suporta
+     */
+    protected boolean supportsRemoteAddress(){
+        return false;
     }
 
     
@@ -235,8 +269,8 @@ public abstract class CitizenCard extends POReIDCard implements CitizenData{
 
             pk = readFile(getFileDescription().PUBLIC_KEY);
 
-            BigInteger modulus = new BigInteger(Arrays.copyOf(pk, 128));
-            BigInteger exponent = new BigInteger(Arrays.copyOfRange(pk, 128, pk.length));
+            BigInteger modulus = new BigInteger(1, Arrays.copyOf(pk, 128));
+            BigInteger exponent = new BigInteger(1, Arrays.copyOfRange(pk, 128, pk.length));
             RSAPublicKeySpec spec = new RSAPublicKeySpec(modulus, exponent);
             KeyFactory factory = KeyFactory.getInstance(CCConfig.RSA);
             pubKey = factory.generatePublic(spec);

@@ -33,6 +33,25 @@ Funcionalidades portadas do middleware oficial [autenticacao.gov](https://github
 * Fornecedor JCA: `SHA1/SHA256/SHA384/SHA512/NONEwithECDSA` (assinatura convertida para DER); `POReIDPrivateKey.getAlgorithm()` devolve `EC` no CC 2.0.
 * Keystore com as ECs: Cartão de Cidadão 006, 007 e 008, ECRaizEstado 002 e sub-ECs do CC 2.0 (0019, 0020).
 * Cadeias de certificação construídas mesmo que uma EC intermédia tenha expirado (ex: "Cartão de Cidadão 003", expirada em 2026).
+* **Leitura remota da morada** (CC 1.0 e CC 2.0), com o mesmo protocolo do middleware oficial - ver abaixo.
+
+### Morada
+
+Desde 2023 as alterações de morada deixaram de ser gravadas no chip; no CC 2.0 a morada nem sequer existe no chip.
+Tal como o middleware oficial, `getAddress()` / `getAddress(pin)` obtém agora a morada através do serviço do Estado,
+com autenticação mútua entre o cartão e o servidor:
+
+* CC 1.0 (IAS v4): `https://morada.cartaodecidadao.pt/readaddress/...` (Diffie-Hellman + certificado CV + challenge/response)
+* CC 2.0 (IAS v5): `https://morada2.cartaodecidadao.pt/readaddressCC2/...` (ECDH + autenticação mútua em secure messaging)
+
+Requer o PIN de morada e acesso à Internet (o proxy indicado em `CardFactory.getCard(proxy)` é utilizado).
+Os erros são devolvidos como `RemoteAddressException`, com `getReason()` (ligação, certificado TLS, documento expirado,
+certificado revogado, alteração de morada pendente, ...). `CitizenCardAddressAttributes.isRemote()` indica a origem dos dados.
+
+* `getAddressFromChip(pin)` lê a morada gravada no chip (apenas CC 1.0; pode estar desatualizada).
+* `RemoteAddress.setBaseURLs(...)` ou as propriedades `poreid.remoteaddress.url` / `poreid.remoteaddress.cc2.url` alteram os
+  endereços (ex: `RemoteAddress.TEST_URL` para o ambiente de testes); `RemoteAddress.setTransport(...)` permite um cliente HTTP próprio.
+* Os cartões IAS 1.01 (anteriores a 2014) não suportam o protocolo: é lida a morada do chip.
 
 Compatibilidade com Java 11+ (Java 8 a 21 testados na compilação):
 
@@ -42,7 +61,6 @@ Compatibilidade com Java 11+ (Java 8 a 21 testados na compilação):
 
 Limitações do CC 2.0 (iguais às do middleware oficial):
 
-* A **morada não está no cartão**: `getAddress()` lança `POReIDException`. O middleware oficial obtém-na online, com autenticação mútua entre o cartão e o serviço do Estado; essa leitura remota não está implementada. O middleware oficial passou também a obter online a morada dos cartões 1.0; nesses cartões o POReID mantém a leitura do ficheiro de morada do chip, que pode não refletir alterações recentes.
 * Não existem notas pessoais (`readPersonalNotes()`/`savePersonalNotes()` lançam `SmartCardFileException`).
 * `sign()` chamado diretamente no cartão devolve a assinatura ECDSA no formato r||s; use `ECDSASignatureEncoding.toDER()` ou o fornecedor JCA para obter DER.
 

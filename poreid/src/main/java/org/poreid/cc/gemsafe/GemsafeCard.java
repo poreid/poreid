@@ -204,4 +204,11 @@ public final class GemsafeCard extends CitizenCard {
     protected boolean verifyToModify() {
         return false;
     }
+    
+    
+    /* leitura remota da morada (protocolo do middleware oficial) */
+    @Override
+    protected boolean supportsRemoteAddress() {
+        return true;
+    }
 }

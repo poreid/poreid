@@ -558,6 +558,21 @@ public abstract class POReIDCard implements POReIDSmartCard {
      * @throws IOException erro na leitura
      * @throws SecurityStatusNotSatisfiedException acesso negado
      */
+    /**
+     * Envia um comando APDU ao cartão, sem interpretação (utilizado nos protocolos com o servidor de morada).
+     * @param apdu comando
+     * @return resposta completa (dados + SW1 SW2)
+     * @throws POReIDException erro de comunicação
+     */
+    protected final byte[] transmitRaw(byte[] apdu) throws POReIDException {
+        try {
+            return channel.transmit(new CommandAPDU(apdu), true, true).getBytes();
+        } catch (CardException | IllegalArgumentException | IllegalStateException ex) {
+            throw new POReIDException(ex);
+        }
+    }
+    
+    
     protected String readCardSerialNumber() throws POReIDException, IOException, SecurityStatusNotSatisfiedException {
         return Util.extractFromASN1(readBinary(0, selectFile(files.EF_5032.getFileId())), 7, 8);
     }
