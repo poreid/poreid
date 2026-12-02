@@ -21,47 +21,31 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
  */
+package org.poreid.cc;
 
-package org.poreid.config;
+import org.junit.Test;
+import static org.junit.Assert.*;
 
-import javax.xml.bind.annotation.XmlAccessType;
-import javax.xml.bind.annotation.XmlAccessorType;
-import javax.xml.bind.annotation.XmlAttribute;
-import javax.xml.bind.annotation.XmlType;
-import javax.xml.bind.annotation.adapters.XmlAdapter;
+public class PhotoAttributesTest {
 
-/**
- *
- * @author POReID
- */
-public class PinCacheAdapter extends XmlAdapter<PinCacheAdapter.CacheStatus, Boolean> {
-
-    @XmlAccessorType(XmlAccessType.FIELD)
-    @XmlType(propOrder = {"status"})
-    public static class CacheStatus {
-        
-        @XmlAttribute(name = "status")
-        public Boolean status;
-
-        
-        public CacheStatus() {
+    /* CC 1.0: sem cabeçalho 7F61 longo, a imagem termina no marcador FFD9 (antes falhava com ArrayIndexOutOfBounds) */
+    @Test
+    public void legacyPhotoWithoutLengthHeader() {
+        byte[] data = new byte[200];
+        for (int i = 80; i < 150; i++) {
+            data[i] = (byte) i;
         }
-
-        
-        public CacheStatus(Boolean status) {
-            this.status = status;
-        }
+        data[150] = (byte) 0xFF;
+        data[151] = (byte) 0xD9;
+        CitizenCardPhotoAttributes p = new CitizenCardPhotoAttributes(data);
+        byte[] photo = p.getPhoto();
+        assertEquals(72, photo.length);
+        assertEquals((byte) 0xD9, photo[photo.length - 1]);
     }
 
-    
-    @Override
-    public Boolean unmarshal(CacheStatus statusCache) throws Exception {
-        return statusCache.status;
-    }
-
-    
-    @Override
-    public CacheStatus marshal(Boolean status) throws Exception {
-        return new CacheStatus(status);
+    @Test
+    public void cc2Photo() throws Exception {
+        CitizenCardPhotoAttributes p = new CitizenCardPhotoAttributes(org.poreid.cc.ias5.CC2TestData.dg2(), true);
+        assertArrayEquals(org.poreid.cc.ias5.CC2TestData.JP2_IMAGE, p.getPhoto());
     }
 }

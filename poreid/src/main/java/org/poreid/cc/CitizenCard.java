@@ -57,8 +57,27 @@ public abstract class CitizenCard extends POReIDCard implements CitizenData{
       
     
     protected CitizenCard(CardSpecificReferences csr, CacheStatus cacheStatus) {
-        super(csr, cacheStatus);
+        this(csr, cacheStatus, false);
+    }
+    
+    
+    /**
+     * @param csr referências específicas do cartão
+     * @param cacheStatus estado da cache
+     * @param cc2 true para o Cartão de Cidadão 2.0 (IAS v5)
+     */
+    protected CitizenCard(CardSpecificReferences csr, CacheStatus cacheStatus, boolean cc2) {
+        super(csr, cacheStatus, cc2);
         bundle = CCConfig.getBundle(CitizenCard.class.getSimpleName(),csr.getLocale());
+    }
+    
+    
+    /**
+     * Indica se se trata de um Cartão de Cidadão 2.0 (IAS v5, emitido a partir de 2024)
+     * @return true se o cartão é um CC 2.0
+     */
+    public final boolean isCC2(){
+        return getFileDescription().cc2;
     }
    
     
@@ -68,7 +87,7 @@ public abstract class CitizenCard extends POReIDCard implements CitizenData{
             if (null != ccpa){
                 return ccpa;
             }
-            return ccpa = new CitizenCardPhotoAttributes(readFile(getFileDescription().PHOTO));
+            return ccpa = new CitizenCardPhotoAttributes(readFile(getFileDescription().PHOTO), isCC2());
         } catch (PinTimeoutException | PinEntryCancelledException | PinBlockedException | POReIDException ex) {
             throw new SmartCardFileException("Erro durante a leitura da fotografia. Não foi possivel ler os dados.", ex);
         }
@@ -80,6 +99,9 @@ public abstract class CitizenCard extends POReIDCard implements CitizenData{
         try {
             if (null != ccia){
                 return ccia;
+            }
+            if (isCC2()) {
+                return ccia = new CitizenCardIdAttributes(readFile(getFileDescription().ID), readMRZ(readFile(getFileDescription().MRZ)));
             }
             return ccia = new CitizenCardIdAttributes(readFile(getFileDescription().ID));
         } catch (PinTimeoutException | PinEntryCancelledException | PinBlockedException | POReIDException ex) {
@@ -99,6 +121,10 @@ public abstract class CitizenCard extends POReIDCard implements CitizenData{
         if (null != ccaa) {
             return ccaa;
         }
+        
+        if (isCC2()) {
+            throw new POReIDException("No Cartão de Cidadão 2.0 a morada não está armazenada no cartão, apenas pode ser obtida online (serviço de leitura remota de morada).");
+        }
         return ccaa = new CitizenCardAddressAttributes(readFile(getFileDescription().ADDRESS, addressPinCode));
     }
 
@@ -108,6 +134,9 @@ public abstract class CitizenCard extends POReIDCard implements CitizenData{
         try {
             if (null != notes){
                 return notes;
+            }
+            if (isCC2()) {
+                throw new SmartCardFileException("O Cartão de Cidadão 2.0 não dispõe de notas pessoais.");
             }
             return notes = readFile(getFileDescription().NOTES);
         } catch (PinTimeoutException | PinEntryCancelledException | PinBlockedException | POReIDException ex) {
@@ -176,6 +205,9 @@ public abstract class CitizenCard extends POReIDCard implements CitizenData{
     
     @Override
     public final void savePersonalNotes(String notes) throws SmartCardFileException, PinTimeoutException, POReIDException, PinEntryCancelledException, PinBlockedException {
+        if (isCC2()) {
+            throw new SmartCardFileException("O Cartão de Cidadão 2.0 não dispõe de notas pessoais.");
+        }
         byte[] tmp = notes.getBytes(StandardCharsets.UTF_8);
         byte[] notesBytes;
         
@@ -196,6 +228,10 @@ public abstract class CitizenCard extends POReIDCard implements CitizenData{
         try {
             PublicKey pubKey;
             byte[] pk;
+            
+            if (isCC2()) {
+                return CC2PublicKey.decode(getID().getCC2PublicKeyTemplate());
+            }
 
             pk = readFile(getFileDescription().PUBLIC_KEY);
 
@@ -208,5 +244,15 @@ public abstract class CitizenCard extends POReIDCard implements CitizenData{
         } catch (PinEntryCancelledException | PinBlockedException | POReIDException | PinTimeoutException ex) { 
             throw new SmartCardFileException("Erro durante a leitura da chave pública. Não foi possivel ler os dados.", ex);
         }
+    }
+
+    
+    /* DG1: 61 L 5F1F L <MRZ> */
+    private static String readMRZ(byte[] dg1) {
+        org.poreid.common.TLV mrz = org.poreid.common.TLV.find(dg1, 0x5F1F);
+        if (null == mrz) {
+            return "";
+        }
+        return new String(mrz.getValue(), StandardCharsets.UTF_8).trim();
     }
 }

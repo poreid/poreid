@@ -28,6 +28,8 @@ import org.poreid.pcscforjava.Card;
 import org.poreid.pcscforjava.CardException;
 import org.poreid.pcscforjava.CardTerminal;
 import org.poreid.pcscforjava.CardTerminals;
+import org.poreid.pcscforjava.CommandAPDU;
+import org.poreid.pcscforjava.ResponseAPDU;
 import org.poreid.pcscforjava.TerminalFactory;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
@@ -249,6 +251,13 @@ public final class CardFactory {
         Card card = terminal.connect("*");
         String className = POReIDConfig.getSmartCardImplementingClassName(Util.bytesToHex(card.getATR().getBytes()));
         org.poreid.CacheStatus cachePreferences = POReIDConfig.getSmartCardCacheStatus(Util.bytesToHex(card.getATR().getBytes()));
+        
+        if (null == className) { // ATR desconhecido - identificar o cartão pelas aplicações presentes
+            className = probeApplications(card);
+            if (null != className && null == cachePreferences) {
+                cachePreferences = new org.poreid.CacheStatus(true);
+            }
+        }
 
         if (!CacheStatus.isUnset(status)){
             cachePreferences = new org.poreid.CacheStatus(CacheStatus.getStatus(status));
@@ -266,6 +275,29 @@ public final class CardFactory {
 
         throw new UnknownCardException("Cartão não suportado ATR=["+Util.bytesToHex(card.getATR().getBytes())+"]");
     }
+    
+    /* AID -> classe; ordem: CC 2.0 (dados nacionais), CC IAS v4/Gemsafe, CC IAS 1.01 */
+    private static final String[][] KNOWN_APPLICATIONS = {
+        {"604632FF000005", "org.poreid.cc.ias5.IAS5Card"},
+        {"604632FF000002", "org.poreid.cc.gemsafe.GemsafeCard"},
+        {"604632FF000102", "org.poreid.cc.ias.IASCard"}
+    };
+    
+    
+    private static String probeApplications(Card card) {
+        for (String[] app : KNOWN_APPLICATIONS) {
+            try {
+                ResponseAPDU response = card.getBasicChannel().transmit(new CommandAPDU(0x00, 0xA4, 0x04, 0x0C, Util.hexToBytes(app[0])), true, true);
+                if (0x9000 == response.getSW() || 0x61 == response.getSW1()) {
+                    Logger.getLogger(CardFactory.class.getName()).log(Level.INFO, "ATR [{0}] não configurado, cartão identificado pela aplicação {1} como {2}", new Object[]{Util.bytesToHex(card.getATR().getBytes()), app[0], app[1]});
+                    return app[1];
+                }
+            } catch (CardException | IllegalStateException | IllegalArgumentException ignore) {
+            }
+        }
+        return null;
+    }
+    
     
     /**
      * Possibilita a exibição de uma mensagem nas janelas de diálogo de pedido de PIN - Típicamente informação de contexto
@@ -317,4 +349,4 @@ public final class CardFactory {
             return (UNSET == status);
         }
     };
-}
+}

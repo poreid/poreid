@@ -66,12 +66,6 @@ public class POReIDSecurityManager extends SecurityManager {
     }
 
     
-    @Override
-    public void checkMemberAccess(final Class<?> clazz, final int which) {
-        if (null!= securityManager){
-            securityManager.checkMemberAccess(clazz, which);
-        }
-    }
 
     
     @Override
@@ -113,12 +107,6 @@ public class POReIDSecurityManager extends SecurityManager {
     }
 
     
-    @Override
-    public void checkAwtEventQueueAccess() {
-        if (null != securityManager) {
-            securityManager.checkAwtEventQueueAccess();
-        }
-    }
 
     
     @Override
@@ -282,22 +270,8 @@ public class POReIDSecurityManager extends SecurityManager {
     }
 
     
-    @Override
-    public void checkSystemClipboardAccess() {
-        if (null != securityManager) {
-            securityManager.checkSystemClipboardAccess();
-        }
-    }
 
     
-    @Override
-    public boolean checkTopLevelWindow(final Object window) {      
-        if (null != securityManager) {
-            return securityManager.checkTopLevelWindow(window);
-        }
-        
-        return false;
-    }
 
     
     @Override

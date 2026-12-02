@@ -102,7 +102,7 @@ public final class SmartCardFileCache {
      * @return nome do ficheiro na cache
      */
     public String getSCFileCacheFileName(SmartCardFile file) {
-        return prefix + "_" + file.getFileId() + (null == file.getSuffix() || file.getSuffix().isEmpty() ? "" : file.getSuffix());
+        return prefix + "_" + file.getFileId().replace("/", "_") + (null == file.getSuffix() || file.getSuffix().isEmpty() ? "" : file.getSuffix());
     }
 
     /**

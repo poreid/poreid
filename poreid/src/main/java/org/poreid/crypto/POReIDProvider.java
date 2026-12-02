@@ -44,8 +44,12 @@ public class POReIDProvider extends Provider {
           AccessController.doPrivileged(new PrivilegedAction<Void>() {
             @Override
             public Void run() {
-                if (!(System.getSecurityManager() instanceof POReIDSecurityManager)) {
-                    System.setSecurityManager(new POReIDSecurityManager(System.getSecurityManager()));
+                if (isSecurityManagerSupported() && !(System.getSecurityManager() instanceof POReIDSecurityManager)) {
+                    try {
+                        System.setSecurityManager(new POReIDSecurityManager(System.getSecurityManager()));
+                    } catch (UnsupportedOperationException | SecurityException ignore) {
+                        // Java 18+: o SecurityManager está desativado por omissão (JEP 411)
+                    }
                 }
                 return null;
             }
@@ -58,6 +62,24 @@ public class POReIDProvider extends Provider {
         putService(new POReIDService(this, POReIDConfig.DIGITAL_SIGNATURE, "SHA1withRSA",POReIDSignature.class.getName(), signatureServiceAttributes));
         putService(new POReIDService(this, POReIDConfig.DIGITAL_SIGNATURE, "SHA256withRSA",POReIDSignature.class.getName(), signatureServiceAttributes)); 
         putService(new POReIDService(this, POReIDConfig.DIGITAL_SIGNATURE, "NONEwithRSA",POReIDSignature.class.getName(), signatureServiceAttributes));
+        // Cartão de Cidadão 2.0 - chaves de curva elíptica
+        putService(new POReIDService(this, POReIDConfig.DIGITAL_SIGNATURE, "SHA1withECDSA",POReIDSignature.class.getName(), signatureServiceAttributes));
+        putService(new POReIDService(this, POReIDConfig.DIGITAL_SIGNATURE, "SHA256withECDSA",POReIDSignature.class.getName(), signatureServiceAttributes));
+        putService(new POReIDService(this, POReIDConfig.DIGITAL_SIGNATURE, "SHA384withECDSA",POReIDSignature.class.getName(), signatureServiceAttributes));
+        putService(new POReIDService(this, POReIDConfig.DIGITAL_SIGNATURE, "SHA512withECDSA",POReIDSignature.class.getName(), signatureServiceAttributes));
+        putService(new POReIDService(this, POReIDConfig.DIGITAL_SIGNATURE, "NONEwithECDSA",POReIDSignature.class.getName(), signatureServiceAttributes));
 	putService(new POReIDService(this, POReIDConfig.KEY_MANAGER_FACTORY, POReIDConfig.POREID, POReIDKeyManagerFactory.class.getName()));
+    }
+    
+    
+    /* O SecurityManager foi descontinuado no Java 17 (JEP 411) e removido no Java 24 (JEP 486) */
+    private static boolean isSecurityManagerSupported() {
+        String version = System.getProperty("java.specification.version", "1.8");
+        try {
+            int major = version.startsWith("1.") ? Integer.parseInt(version.substring(2)) : Integer.parseInt(version.split("\\.")[0]);
+            return major < 17;
+        } catch (NumberFormatException ex) {
+            return false;
+        }
     }
 }

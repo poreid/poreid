@@ -103,12 +103,22 @@ public abstract class POReIDCard implements POReIDSmartCard {
     private boolean locked;
     
     protected POReIDCard(CardSpecificReferences csr, org.poreid.CacheStatus cacheStatus) {
+        this(csr, cacheStatus, false);
+    }
+    
+    
+    /**
+     * @param csr referências específicas do cartão
+     * @param cacheStatus estado da cache
+     * @param cc2 true para Cartão de Cidadão 2.0 (IAS v5), que utiliza uma estrutura de ficheiros distinta
+     */
+    protected POReIDCard(CardSpecificReferences csr, org.poreid.CacheStatus cacheStatus, boolean cc2) {
         this.csr = csr;
         this.cacheStatus = cacheStatus;
         this.card = csr.getCard();
         this.aid = csr.getAID();
         this.locale = csr.getLocale();
-        this.files = new Files(csr);
+        this.files = new Files(csr, cc2);
         this.channel = this.card.getBasicChannel();        
         this.terminalFeatures = TerminalFeatures.getInstance(card, csr.getCardReaderName());
         this.bundle = CCConfig.getBundle(POReIDCard.class.getSimpleName(),locale);
@@ -121,7 +131,7 @@ public abstract class POReIDCard implements POReIDSmartCard {
     protected abstract boolean verifyToModify();
 
     
-    private byte[] readBinary(int offset, int size) throws IOException, SecurityStatusNotSatisfiedException, POReIDException {
+    protected final byte[] readBinary(int offset, int size) throws IOException, SecurityStatusNotSatisfiedException, POReIDException {
         boolean availableFCI = (size != NO_FCI);        
         int blockSize = (!availableFCI || size > BLOCK_SIZE_READ ? BLOCK_SIZE_READ : size);
         
@@ -527,9 +537,8 @@ public abstract class POReIDCard implements POReIDSmartCard {
 
         do {
             try {
-                this.cardPan = Util.extractFromASN1(readBinary(0, selectFile(files.EF_5032.getFileId())), 7, 8);
-                selectFile(files.SOD.getFileId());
-                this.fileCache = new SmartCardFileCache(this.cardPan, cacheStatus, readBinary(files.SOD.getDiffOffset(), files.SOD.getDiffLenght()));                
+                this.cardPan = readCardSerialNumber();
+                this.fileCache = new SmartCardFileCache(this.cardPan, cacheStatus, readCacheKeyMaterial());                
                 opComplete = true;
             } catch (POReIDException ex) {
                 if (recover) {
@@ -541,6 +550,31 @@ public abstract class POReIDCard implements POReIDSmartCard {
             }
         } while (!opComplete);
     }
+    
+    /**
+     * Obtém o identificador do cartão utilizado como prefixo da cache.
+     * @return identificador do cartão
+     * @throws POReIDException erro na comunicação com o cartão
+     * @throws IOException erro na leitura
+     * @throws SecurityStatusNotSatisfiedException acesso negado
+     */
+    protected String readCardSerialNumber() throws POReIDException, IOException, SecurityStatusNotSatisfiedException {
+        return Util.extractFromASN1(readBinary(0, selectFile(files.EF_5032.getFileId())), 7, 8);
+    }
+    
+    
+    /**
+     * Obtém 32 bytes específicos do cartão, utilizados para derivar as chaves da cache.
+     * @return 32 bytes
+     * @throws POReIDException erro na comunicação com o cartão
+     * @throws IOException erro na leitura
+     * @throws SecurityStatusNotSatisfiedException acesso negado
+     */
+    protected byte[] readCacheKeyMaterial() throws POReIDException, IOException, SecurityStatusNotSatisfiedException {
+        selectFile(files.SOD.getFileId());
+        return readBinary(files.SOD.getDiffOffset(), files.SOD.getDiffLenght());
+    }
+    
     
     private void loadData() throws POReIDException {                
         try {
@@ -590,8 +624,12 @@ public abstract class POReIDCard implements POReIDSmartCard {
             try (InputStream input = POReIDCard.class.getResourceAsStream(poreidKeystore)){
                 ks.load(input, null);
             }
-            l = (List<X509Certificate>) Util.getCertificateChain(getCertificate(files.QualifiedSignatureSubCACertificate), ks);
-            l.add(0,getQualifiedSignatureCertificate());
+            if (null != files.QualifiedSignatureSubCACertificate) {
+                l = (List<X509Certificate>) Util.getCertificateChain(getCertificate(files.QualifiedSignatureSubCACertificate), ks);
+                l.add(0,getQualifiedSignatureCertificate());
+            } else { // CC 2.0: a sub-EC não está no cartão, encontra-se no keystore
+                l = new java.util.ArrayList<>(Util.getCertificateChain(getQualifiedSignatureCertificate(), ks));
+            }
             return l;  
         } catch (CertificateNotFound | KeyStoreException | IOException | NoSuchAlgorithmException | CertificateException ex) {
             throw new CertificateChainNotFound("Não foi possivel obter cadeia de certificados",ex);
@@ -607,8 +645,12 @@ public abstract class POReIDCard implements POReIDSmartCard {
             try (InputStream input = POReIDCard.class.getResourceAsStream(poreidKeystore)){
                 ks.load(input, null);
             }            
-            l = (List<X509Certificate>) Util.getCertificateChain(getCertificate(files.AuthenticationSubCACertificate), ks);
-            l.add(0,getAuthenticationCertificate());
+            if (null != files.AuthenticationSubCACertificate) {
+                l = (List<X509Certificate>) Util.getCertificateChain(getCertificate(files.AuthenticationSubCACertificate), ks);
+                l.add(0,getAuthenticationCertificate());
+            } else { // CC 2.0: a sub-EC não está no cartão, encontra-se no keystore
+                l = new java.util.ArrayList<>(Util.getCertificateChain(getAuthenticationCertificate(), ks));
+            }
             return l;
         } catch (CertificateNotFound | KeyStoreException | IOException | NoSuchAlgorithmException | CertificateException ex) {
             throw new CertificateChainNotFound("Não foi possivel obter cadeia de certificados",ex);

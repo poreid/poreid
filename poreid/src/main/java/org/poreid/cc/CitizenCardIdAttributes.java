@@ -28,6 +28,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
+import org.poreid.common.TLV;
 
 /**
  * Contem os atributos de identificação do cidadão
@@ -65,10 +66,35 @@ public final class CitizenCardIdAttributes {
     private String mrz3;
     private final byte[] data;
     private byte[] digest;
-    
-    
+    private final boolean cc2;
+    private final String cc2Mrz;
+    private TLV cc2PublicKey;
+
+
     protected CitizenCardIdAttributes(byte[] data){
         this.data = data;
+        this.cc2 = false;
+        this.cc2Mrz = null;
+    }
+
+    /**
+     * Cartão de Cidadão 2.0 (IAS v5): os dados de identificação estão codificados em ASN.1 (DG13)
+     * e a MRZ encontra-se num ficheiro distinto (DG1).
+     * @param dg13 conteúdo do ficheiro de identificação (DG13)
+     * @param mrz MRZ lida do DG1 (pode ser null)
+     */
+    protected CitizenCardIdAttributes(byte[] dg13, String mrz){
+        this.data = dg13;
+        this.cc2 = true;
+        this.cc2Mrz = mrz;
+    }
+
+    /**
+     * Indica se os dados foram lidos de um Cartão de Cidadão 2.0 (IAS v5)
+     * @return true se os dados pertencem a um cartão CC 2.0
+     */
+    public boolean isCC2(){
+        return cc2;
     }
 
     /**
@@ -377,11 +403,119 @@ public final class CitizenCardIdAttributes {
     
     private void checkNLoad(){
         if (!isdataLoaded){
-            parse(data);
+            if (cc2) {
+                parseCC2(data);
+            } else {
+                parse(data);
+            }
         }
     }
-    
-    
+
+
+    /**
+     * Componentes da chave pública EC do cartão (CC 2.0), etiqueta 7F49 do DG13.
+     * @return objeto TLV 7F49 ou null caso não exista / cartão não seja CC 2.0
+     */
+    TLV getCC2PublicKeyTemplate(){
+        checkNLoad();
+        return cc2PublicKey;
+    }
+
+
+    /* Etiquetas (classe privada, primitivas) do DG13 do CC 2.0 - ver autenticacao.gov applayer/asn1_idfile.cpp */
+    private static final int TAG_ISSUING_ENTITY = 0xC0;
+    private static final int TAG_ISSUING_STATE = 0xC1;
+    private static final int TAG_DOCUMENT_LABEL = 0xC2;
+    private static final int TAG_DOCUMENT_NUMBER = 0xC3;
+    private static final int TAG_DOCUMENT_VERSION = 0xC4;
+    private static final int TAG_ISSUING_DATE = 0xC5;
+    private static final int TAG_PLACE_ORDER = 0xC6;
+    private static final int TAG_EXPIRE_DATE = 0xC7;
+    private static final int TAG_SURNAME = 0xC8;
+    private static final int TAG_GIVENNAME = 0xC9;
+    private static final int TAG_GENDER = 0xCA;
+    private static final int TAG_NATIONALITY = 0xCB;
+    private static final int TAG_DATE_BIRTH = 0xCC;
+    private static final int TAG_HEIGHT = 0xCD;
+    private static final int TAG_CIVIL_ID = 0xD0;
+    private static final int TAG_FATHER_SURNAME = 0xD1;
+    private static final int TAG_FATHER_GIVENNAME = 0xD2;
+    private static final int TAG_MOTHER_SURNAME = 0xD3;
+    private static final int TAG_MOTHER_GIVENNAME = 0xD4;
+    private static final int TAG_TAX_ID = 0xD5;
+    private static final int TAG_SOCIALSEC_ID = 0xD6;
+    private static final int TAG_HEALTH_ID = 0xD7;
+    private static final int TAG_INDICATIONS = 0xD8;
+    private static final int TAG_ICC_PUBLIC_KEY = 0x7F49;
+    private static final int MRZ_LINE_LEN = 30;
+
+
+    private void parseCC2(byte[] dg13){
+        java.util.Map<Integer, String> fields = new java.util.HashMap<>();
+        TLV root = TLV.parse(dg13, 0); // 6D - DG13
+        for (TLV t : root.getChildren()) {
+            if (TAG_ICC_PUBLIC_KEY == t.getTag()) {
+                cc2PublicKey = t;
+            } else if (!t.isConstructed()) {
+                fields.put(t.getTag(), new String(t.getValue(), StandardCharsets.UTF_8).trim());
+            }
+        }
+
+        issuingEntity = field(fields, TAG_ISSUING_ENTITY);
+        country = field(fields, TAG_ISSUING_STATE);
+        documentType = field(fields, TAG_DOCUMENT_LABEL);
+        documentNumber = field(fields, TAG_DOCUMENT_NUMBER);
+        documentNumberPAN = ""; // não existe no CC 2.0
+        documentVersion = field(fields, TAG_DOCUMENT_VERSION);
+        validityBeginDate = field(fields, TAG_ISSUING_DATE);
+        localofRequest = field(fields, TAG_PLACE_ORDER);
+        validityEndDate = field(fields, TAG_EXPIRE_DATE);
+        surname = field(fields, TAG_SURNAME);
+        name = field(fields, TAG_GIVENNAME);
+        gender = field(fields, TAG_GENDER);
+        nationality = field(fields, TAG_NATIONALITY);
+        dateOfBirth = field(fields, TAG_DATE_BIRTH);
+        heigh = field(fields, TAG_HEIGHT);
+        civilianIdNumber = field(fields, TAG_CIVIL_ID);
+        surnameFather = field(fields, TAG_FATHER_SURNAME);
+        givenNameFather = field(fields, TAG_FATHER_GIVENNAME);
+        surnameMother = field(fields, TAG_MOTHER_SURNAME);
+        givenNameMother = field(fields, TAG_MOTHER_GIVENNAME);
+        taxNo = field(fields, TAG_TAX_ID);
+        socialSecurityNo = field(fields, TAG_SOCIALSEC_ID);
+        healthNo = field(fields, TAG_HEALTH_ID);
+        accidentalIndications = field(fields, TAG_INDICATIONS);
+
+        mrz1 = mrz2 = mrz3 = "";
+        if (null != cc2Mrz && !cc2Mrz.isEmpty()) {
+            int sep = cc2Mrz.indexOf('/');
+            if (cc2Mrz.length() < 3 * MRZ_LINE_LEN && sep > 0) { // formato reduzido (ex: cartões "Porto Seguro")
+                mrz1 = cc2Mrz.substring(0, sep);
+                mrz2 = cc2Mrz.substring(sep + 1);
+            } else {
+                mrz1 = substr(cc2Mrz, 0, MRZ_LINE_LEN);
+                mrz2 = substr(cc2Mrz, MRZ_LINE_LEN, 2 * MRZ_LINE_LEN);
+                mrz3 = substr(cc2Mrz, 2 * MRZ_LINE_LEN, 3 * MRZ_LINE_LEN);
+            }
+        }
+        isdataLoaded = true;
+    }
+
+
+    private static String field(java.util.Map<Integer, String> fields, int tag){
+        String value = fields.get(tag);
+        return null == value ? "" : value;
+    }
+
+
+    private static String substr(String s, int begin, int end){
+        if (begin >= s.length()) {
+            return "";
+        }
+        return s.substring(begin, Math.min(end, s.length())).trim();
+    }
+
+
     private void parse(byte[] data){
         issuingEntity = new String(data, 0, 39, StandardCharsets.UTF_8).trim();
         country = new String(data, 40, 80, StandardCharsets.UTF_8).trim();

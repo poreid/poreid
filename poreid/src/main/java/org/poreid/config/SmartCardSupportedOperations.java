@@ -23,19 +23,13 @@
  */
 package org.poreid.config;
 
-import javax.xml.bind.annotation.XmlAccessType;
-import javax.xml.bind.annotation.XmlAccessorType;
-import javax.xml.bind.annotation.XmlElement;
 
 /**
  *
  * @author POReID
  */
-@XmlAccessorType(XmlAccessType.FIELD)
 public class SmartCardSupportedOperations {
-    @XmlElement(name = "verify")
     private boolean verify;
-    @XmlElement(name = "modify")
     private boolean modify;
 
     

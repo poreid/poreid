@@ -28,14 +28,7 @@ import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import javax.xml.XMLConstants;
-import javax.xml.bind.JAXBContext;
-import javax.xml.bind.JAXBException;
-import javax.xml.bind.Unmarshaller;
-import javax.xml.validation.Schema;
-import javax.xml.validation.SchemaFactory;
 import org.poreid.CacheStatus;
-import org.xml.sax.SAXException;
 
 /**
  *
@@ -47,6 +40,7 @@ public class POReIDConfig {
     public static final String GENERIC_READER = "generic reader";
     public static final String POREID = "POReID";
     public static final String RSA = "RSA";
+    public static final String EC = "EC";
     public static final String DIGITAL_SIGNATURE = "Signature";
     public static final String NONE = "NONE";
     public static final String SUPPORTED_KEY_CLASSES = "SupportedKeyClasses";
@@ -74,18 +68,13 @@ public class POReIDConfig {
     
     static {
         try {
-            SchemaFactory sf = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
-            Schema schema = sf.newSchema(POReIDConfig.class.getResource(XML_SCHEMA));
-            JAXBContext jaxbContext = JAXBContext.newInstance(Configuration.class);
-            Unmarshaller u = jaxbContext.createUnmarshaller();
-            u.setSchema(schema);
-            u.setEventHandler(new javax.xml.bind.helpers.DefaultValidationEventHandler());
-            config = (Configuration) u.unmarshal(POReIDConfig.class.getResource(CONFIGURACAO));
-        } catch (JAXBException | SAXException ex) {
-            Logger.getLogger(POReIDConfig.class.getName()).log(Level.SEVERE, null, ex);
+            config = ConfigurationLoader.load(POReIDConfig.class.getResource(CONFIGURACAO), POReIDConfig.class.getResource(XML_SCHEMA));
+        } catch (Exception ex) {
+            Logger.getLogger(POReIDConfig.class.getName()).log(Level.SEVERE, "Não foi possível ler a configuração do POReID", ex);
+            throw new ExceptionInInitializerError(ex);
         }
     }
-    
+
     
     public static int getPOReIDVersion(){
         return version;

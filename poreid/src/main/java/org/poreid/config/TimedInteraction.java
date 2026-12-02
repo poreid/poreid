@@ -24,19 +24,13 @@
 
 package org.poreid.config;
 
-import javax.xml.bind.annotation.XmlAccessType;
-import javax.xml.bind.annotation.XmlAccessorType;
-import javax.xml.bind.annotation.XmlElement;
 
 /**
  *
  * @author Rui Martinho (rmartinho@gmail.com)
  */
-@XmlAccessorType(XmlAccessType.FIELD)
 public class TimedInteraction {
-    @XmlElement(name = "enabled", required = true)
     private boolean enabled;
-    @XmlElement(name = "period")
     private int period;
 
     

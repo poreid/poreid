@@ -32,32 +32,22 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.security.InvalidAlgorithmParameterException;
 import java.security.InvalidKeyException;
+import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.security.NoSuchProviderException;
 import java.security.SignatureException;
-import java.security.cert.CertPathBuilder;
-import java.security.cert.CertPathBuilderException;
-import java.security.cert.CertStore;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
-import java.security.cert.CollectionCertStoreParameters;
-import java.security.cert.PKIXBuilderParameters;
-import java.security.cert.PKIXCertPathBuilderResult;
-import java.security.cert.TrustAnchor;
-import java.security.cert.X509CertSelector;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.Enumeration;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -65,7 +55,6 @@ import javax.swing.ImageIcon;
 import javax.swing.LookAndFeel;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
-import javax.xml.bind.DatatypeConverter;
 import org.poreid.config.POReIDConfig;
 
 /**
@@ -75,13 +64,33 @@ import org.poreid.config.POReIDConfig;
 public class Util {
     
     
+    private static final char[] HEX_DIGITS = "0123456789ABCDEF".toCharArray();
+    
+    
     public static byte[] hexToBytes(String hexString) {
-        return DatatypeConverter.parseHexBinary(hexString);
+        final int len = hexString.length();
+        if (len % 2 != 0) {
+            throw new IllegalArgumentException("hexBinary needs to be even-length: " + hexString);
+        }
+        byte[] out = new byte[len / 2];
+        for (int i = 0; i < len; i += 2) {
+            int h = Character.digit(hexString.charAt(i), 16);
+            int l = Character.digit(hexString.charAt(i + 1), 16);
+            if (h < 0 || l < 0) {
+                throw new IllegalArgumentException("contains illegal character for hexBinary: " + hexString);
+            }
+            out[i / 2] = (byte) ((h << 4) | l);
+        }
+        return out;
     }
 
     
     public static String bytesToHex(byte[] b) {
-        return DatatypeConverter.printHexBinary(b);
+        StringBuilder sb = new StringBuilder(b.length * 2);
+        for (byte x : b) {
+            sb.append(HEX_DIGITS[(x >> 4) & 0xF]).append(HEX_DIGITS[x & 0xF]);
+        }
+        return sb.toString();
     }
 
     
@@ -164,41 +173,68 @@ public class Util {
     }
     
     
+    /**
+     * Constrói a cadeia de certificação de um certificado a partir dos certificados existentes no keystore.
+     * A cadeia é construída pelo nome do emissor e verificação da assinatura, sem considerar as datas de validade
+     * (as ECs intermédias podem ter expirado entretanto). A âncora de confiança (certificado auto-assinado) não é incluída.
+     * @param client certificado
+     * @param ks keystore com as ECs intermédias e de raiz
+     * @return cadeia de certificação, começando no certificado indicado
+     * @throws CertificateChainNotFound se não for possível chegar a um certificado de raiz do keystore
+     */
     public static List<? extends X509Certificate> getCertificateChain(X509Certificate client, KeyStore ks) throws CertificateChainNotFound{ 
         try {
-            CertPathBuilder pathBuilder = CertPathBuilder.getInstance("PKIX");
-            X509CertSelector select = new X509CertSelector();
-            select.setSubject(client.getSubjectX500Principal().getEncoded());
-            
-            Set<TrustAnchor> trustanchors = new HashSet<>();
-            List<X509Certificate> certList = new ArrayList<>();
-            certList.add(client);
+            List<X509Certificate> candidates = new ArrayList<>();
             Enumeration<String> enumeration = ks.aliases();
             while (enumeration.hasMoreElements()) {
-                X509Certificate certificate = (X509Certificate) ks.getCertificate(enumeration.nextElement());
-                if (certificate.getIssuerX500Principal().equals(certificate.getSubjectX500Principal())) {
-                    if (isCertificateSelfSigned(certificate)) {
-                        trustanchors.add(new TrustAnchor((X509Certificate) certificate, null));
-                    }
-                } else {
-                    certList.add(certificate);
+                Certificate c = ks.getCertificate(enumeration.nextElement());
+                if (c instanceof X509Certificate) {
+                    candidates.add((X509Certificate) c);
                 }
-
             }
-
-            PKIXBuilderParameters params = new PKIXBuilderParameters(trustanchors, select);
-            CertStore certStore = CertStore.getInstance("Collection", new CollectionCertStoreParameters(certList));
-            params.addCertStore(certStore);
-            params.setRevocationEnabled(false);
-            PKIXCertPathBuilderResult result = (PKIXCertPathBuilderResult) pathBuilder.build(params);
             
-            ArrayList<? extends Certificate> certChain = new ArrayList<>(result.getCertPath().getCertificates());                
-            return (List<X509Certificate>) certChain;
-        } catch (IOException | KeyStoreException | CertificateException | NoSuchAlgorithmException | NoSuchProviderException | InvalidAlgorithmParameterException ex) {
+            List<X509Certificate> chain = new ArrayList<>();
+            chain.add(client);
+            if (buildChain(chain, candidates)) {
+                return chain;
+            }
+        } catch (KeyStoreException ex) {
             throw new CertificateChainNotFound("Não foi possivel gerar a cadeia de certificação", ex);
-        } catch (CertPathBuilderException ex){
-            throw new CertificateChainNotFound("Não foi gerada a cadeia de certificação para o certificado com o subject: "+client.getSubjectX500Principal().getName());
         }
+        throw new CertificateChainNotFound("Não foi gerada a cadeia de certificação para o certificado com o subject: "+client.getSubjectX500Principal().getName());
+    }
+    
+    
+    private static boolean buildChain(List<X509Certificate> chain, List<X509Certificate> candidates) {
+        X509Certificate current = chain.get(chain.size() - 1);
+        if (chain.size() > 10) {
+            return false;
+        }
+        for (X509Certificate issuer : candidates) {
+            if (!issuer.getSubjectX500Principal().equals(current.getIssuerX500Principal()) || chain.contains(issuer)) {
+                continue;
+            }
+            try {
+                current.verify(issuer.getPublicKey());
+            } catch (GeneralSecurityException ex) {
+                continue;
+            }
+            boolean selfSigned;
+            try {
+                selfSigned = issuer.getSubjectX500Principal().equals(issuer.getIssuerX500Principal()) && isCertificateSelfSigned(issuer);
+            } catch (GeneralSecurityException ex) {
+                selfSigned = false;
+            }
+            if (selfSigned) {
+                return true; // âncora de confiança - não incluída na cadeia
+            }
+            chain.add(issuer);
+            if (buildChain(chain, candidates)) {
+                return true;
+            }
+            chain.remove(chain.size() - 1);
+        }
+        return false;
     }
     
     

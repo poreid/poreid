@@ -71,6 +71,14 @@
                 <cache-enabled>true</cache-enabled>
             </properties>
         </smartcard>
+        <!-- Cartão de Cidadão 2.0 (IAS v5) - ATRs não listados são identificados pelas aplicações presentes no cartão -->
+        <smartcard>
+            <atr>3BFF9600008131FE4380318065B085050011120FFF829000E1</atr>
+            <properties>
+                <implementing-class>org.poreid.cc.ias5.IAS5Card</implementing-class>
+                <cache-enabled>true</cache-enabled>
+            </properties>
+        </smartcard>
     </poreid-supported-smartcards>
     <smartcard-pinpad-readers>
         <aliases>
@@ -131,6 +139,13 @@
                             </properties>
                         </smartcard>
                         <smartcard>
+                            <implementing-class>org.poreid.cc.ias5.IAS5Card</implementing-class>
+                            <properties>
+                                <verify>true</verify>
+                                <modify>false</modify>
+                            </properties>
+                        </smartcard>
+                        <smartcard>
                             <implementing-class>org.poreid.cc.ias.IASCard</implementing-class>
                             <properties>
                                 <verify>true</verify>
@@ -174,6 +189,13 @@
                     <supported-smartcards>
                         <smartcard>
                             <implementing-class>org.poreid.cc.gemsafe.GemsafeCard</implementing-class>
+                            <properties>
+                                <verify>true</verify>
+                                <modify>true</modify>
+                            </properties>
+                        </smartcard>
+                        <smartcard>
+                            <implementing-class>org.poreid.cc.ias5.IAS5Card</implementing-class>
                             <properties>
                                 <verify>true</verify>
                                 <modify>true</modify>
@@ -228,6 +250,13 @@
                             </properties>
                         </smartcard>
                         <smartcard>
+                            <implementing-class>org.poreid.cc.ias5.IAS5Card</implementing-class>
+                            <properties>
+                                <verify>true</verify>
+                                <modify>true</modify>
+                            </properties>
+                        </smartcard>
+                        <smartcard>
                             <implementing-class>org.poreid.cc.ias.IASCard</implementing-class>
                             <properties>
                                 <verify>true</verify>
@@ -270,6 +299,13 @@
                     <supported-smartcards>
                         <smartcard>
                             <implementing-class>org.poreid.cc.gemsafe.GemsafeCard</implementing-class>
+                            <properties>
+                                <verify>true</verify>
+                                <modify>true</modify>
+                            </properties>
+                        </smartcard>
+                        <smartcard>
+                            <implementing-class>org.poreid.cc.ias5.IAS5Card</implementing-class>
                             <properties>
                                 <verify>true</verify>
                                 <modify>true</modify>

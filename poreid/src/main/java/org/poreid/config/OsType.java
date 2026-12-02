@@ -23,25 +23,14 @@
  */
 package org.poreid.config;
 
-import javax.xml.bind.annotation.XmlAccessType;
-import javax.xml.bind.annotation.XmlAccessorType;
-import javax.xml.bind.annotation.XmlEnum;
-import javax.xml.bind.annotation.XmlEnumValue;
-import javax.xml.bind.annotation.XmlType;
 
 /**
  *
  * @author POReID
  */
-@XmlAccessorType(XmlAccessType.FIELD)
-@XmlType(name = "os-type")
-@XmlEnum
 public enum OsType {
-    @XmlEnumValue("windows")
     WINDOWS("windows"),
-    @XmlEnumValue("linux")
     LINUX("linux"),
-    @XmlEnumValue("mac")
     MAC("mac");
     private final String value;
 

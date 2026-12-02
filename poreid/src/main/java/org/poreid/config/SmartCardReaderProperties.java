@@ -25,27 +25,15 @@ package org.poreid.config;
 
 import java.util.HashMap;
 import java.util.Map;
-import javax.xml.bind.annotation.XmlAccessType;
-import javax.xml.bind.annotation.XmlAccessorType;
-import javax.xml.bind.annotation.XmlElement;
-import javax.xml.bind.annotation.XmlType;
-import javax.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
 
 /**
  *
  * @author POReID
  */
-@XmlType(propOrder = {"implementingClass", "supportedOses", "supportedSmartCards"})
-@XmlAccessorType(XmlAccessType.FIELD)
 public class SmartCardReaderProperties {
     
-    @XmlElement(name="implementing-class") 
     private String implementingClass;
-    @XmlJavaTypeAdapter(SupportedOsesMapAdapter.class)
-    @XmlElement(name = "supported-oses")
     private Map<String, OsSupportedOperations> supportedOses = new HashMap<>();
-    @XmlJavaTypeAdapter(SupportedSmartCardsMapAdapter.class)
-    @XmlElement(name = "supported-smartcards")
     public Map<String, SmartCardSupportedOperations> supportedSmartCards = new HashMap<>();
 
     
