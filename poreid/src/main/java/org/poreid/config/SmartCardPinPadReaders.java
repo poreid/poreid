@@ -25,26 +25,15 @@ package org.poreid.config;
 
 import java.util.HashMap;
 import java.util.Map;
-import javax.xml.bind.annotation.XmlAccessType;
-import javax.xml.bind.annotation.XmlAccessorType;
-import javax.xml.bind.annotation.XmlElement;
-import javax.xml.bind.annotation.XmlType;
-import javax.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
 
 /**
  *
  * @author POReID
  */
-@XmlAccessorType(XmlAccessType.FIELD)
-@XmlType(propOrder = {"aliases", "smartCardReaders"})
 public class SmartCardPinPadReaders {
     
-    @XmlJavaTypeAdapter(AliasesMapAdapter.class)
-    @XmlElement(name = "aliases", required = true)
     private Map<String, String> aliases = new HashMap<>();
     
-    @XmlJavaTypeAdapter(SupportedSmarCardReadersMapAdapter.class)
-    @XmlElement(name = "smartcard-readers", required = true)
     private Map<String, SmartCardReaderProperties> smartCardReaders = new HashMap<>();
     
     

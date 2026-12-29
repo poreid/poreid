@@ -82,8 +82,10 @@ public class POReIDX509KeyManager extends X509ExtendedKeyManager {
     
     @Override
     public String chooseClientAlias(final String[] keyTypes, final Principal[] issuers, final Socket socket) {
+        PrivateKey key = getPrivateKey(POReIDConfig.POREID);
+        String keyAlgorithm = (null == key) ? POReIDConfig.RSA : key.getAlgorithm();
         for (String keyType : keyTypes) {
-            if (POReIDConfig.RSA.equalsIgnoreCase(keyType)) {
+            if (keyAlgorithm.equalsIgnoreCase(keyType) || (POReIDConfig.EC.equals(keyAlgorithm) && keyType.toUpperCase(java.util.Locale.ROOT).startsWith("EC"))) {
                 return POReIDConfig.POREID;
             }
         }

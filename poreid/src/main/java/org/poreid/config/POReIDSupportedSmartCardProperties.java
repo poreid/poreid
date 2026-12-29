@@ -23,23 +23,14 @@
  */
 package org.poreid.config;
 
-import javax.xml.bind.annotation.XmlAccessType;
-import javax.xml.bind.annotation.XmlAccessorType;
-import javax.xml.bind.annotation.XmlElement;
-import javax.xml.bind.annotation.XmlType;
 
 /**
  *
  * @author POReID
  */
-@XmlAccessorType(XmlAccessType.FIELD)
-@XmlType(propOrder = {"implementingClass", "cacheEnabled", "validity"})
 public class POReIDSupportedSmartCardProperties {
-    @XmlElement(name = "implementing-class")
     private String implementingClass;
-    @XmlElement(name = "cache-enabled")
     private boolean cacheEnabled;
-    @XmlElement(name = "validity")
     private int validity; 
 
     

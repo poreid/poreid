@@ -52,6 +52,7 @@ public class POReIDSignature extends SignatureSpi {
     private Signature verifySignature;
     private final String signatureAlgorithm;
     private final ByteArrayOutputStream precomputedDigestOutputStream;
+    private final boolean ecdsa;
 
     static {
         digestAlgos = new HashMap<>();
@@ -64,11 +65,18 @@ public class POReIDSignature extends SignatureSpi {
         digestAlgos.put("SHA384withRSA", "SHA-384"); 
         digestAlgos.put("SHA512withRSA", "SHA-512"); 
         digestAlgos.put("NONEwithRSA", null);
+        // Cartão de Cidadão 2.0 (chaves EC)
+        digestAlgos.put("SHA1withECDSA", "SHA-1");
+        digestAlgos.put("SHA256withECDSA", "SHA-256");
+        digestAlgos.put("SHA384withECDSA", "SHA-384");
+        digestAlgos.put("SHA512withECDSA", "SHA-512");
+        digestAlgos.put("NONEwithECDSA", null);
     }
 
     
     POReIDSignature(final String signatureAlgorithm) throws NoSuchAlgorithmException {
         this.signatureAlgorithm = signatureAlgorithm;
+        this.ecdsa = signatureAlgorithm.endsWith("withECDSA");
         if (false == digestAlgos.containsKey(signatureAlgorithm)) {
             throw new NoSuchAlgorithmException(signatureAlgorithm);
         }
@@ -117,6 +125,10 @@ public class POReIDSignature extends SignatureSpi {
             throw new InvalidKeyException("Chave fornecida não é do tipo esperado "+privateKey.getClass().getName()+" != "+POReIDPrivateKey.class.getName());
         }
         
+        if (this.ecdsa != POReIDConfig.EC.equals(privateKey.getAlgorithm())) {
+            throw new InvalidKeyException("O algoritmo " + this.signatureAlgorithm + " não é compatível com uma chave " + privateKey.getAlgorithm()
+                    + (this.ecdsa ? " (o Cartão de Cidadão 1.0 utiliza chaves RSA)" : " (o Cartão de Cidadão 2.0 utiliza chaves EC - use SHA256withECDSA)"));
+        }
         this.privateKey = (POReIDPrivateKey) privateKey;
         if (null != this.messageDigest) {
             this.messageDigest.reset();
@@ -126,7 +138,12 @@ public class POReIDSignature extends SignatureSpi {
     
     @Override
     protected void engineUpdate(final byte b) throws SignatureException {
-        this.messageDigest.update(b);
+        if (null != this.messageDigest) {
+            this.messageDigest.update(b);
+        }
+        if (null != this.precomputedDigestOutputStream) {
+            this.precomputedDigestOutputStream.write(b);
+        }
         if (null != this.verifySignature) {
             this.verifySignature.update(b);
         }
@@ -161,7 +178,14 @@ public class POReIDSignature extends SignatureSpi {
             throw new SignatureException();
         }
         
-        return this.privateKey.sign(digestValue, digestAlgo, paddingScheme);
+        if (null != this.precomputedDigestOutputStream) {
+            this.precomputedDigestOutputStream.reset();
+        }
+        
+        byte[] signature = this.privateKey.sign(digestValue, digestAlgo, paddingScheme);
+        
+        // o cartão devolve r||s, a JCA utiliza a codificação DER (SEQUENCE { INTEGER r, INTEGER s })
+        return this.ecdsa ? ECDSASignatureEncoding.toDER(signature) : signature;
     }
 
     

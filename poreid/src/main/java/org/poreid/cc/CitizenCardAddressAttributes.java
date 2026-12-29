@@ -68,6 +68,7 @@ public final class CitizenCardAddressAttributes {
     private String GenAddressNoF;
     private final byte[] data;
     private byte[] digest;
+    private boolean remote = false;
     
     
 
@@ -77,6 +78,66 @@ public final class CitizenCardAddressAttributes {
      */
     protected CitizenCardAddressAttributes(byte[] data){
         this.data = data;
+    }
+    
+    
+    /**
+     * Morada obtida através do serviço de leitura remota (resposta JSON do servidor).
+     * @param address objeto "addr" ou "foreign_addr" da resposta
+     * @param national true se morada nacional ("addr"), false se estrangeira ("foreign_addr")
+     * @param rawJson resposta do servidor (devolvida por {@link #getRawData()})
+     */
+    CitizenCardAddressAttributes(java.util.Map<String, String> address, boolean national, byte[] rawJson){
+        this.data = rawJson;
+        this.remote = true;
+        type = national ? NACIONAL : "I";
+        country = v(address, "countryCode");
+        if (national) {
+            districtCode = v(address, "districtCode");
+            district = v(address, "district");
+            municipalityCode = v(address, "municipalityCode");
+            municipality = v(address, "municipality");
+            civilParishCode = v(address, "parishCode");
+            civilParish = v(address, "parish");
+            abbreviatedStreetType = v(address, "abbrStreetType");
+            streetType = v(address, "streetType");
+            streetName = v(address, "streetName");
+            abbreviatedBuildingType = v(address, "abbrBuildingType");
+            buildingType = v(address, "buildingType");
+            doorNo = v(address, "doorNo");
+            floor = v(address, "floor");
+            side = v(address, "side");
+            place = v(address, "place");
+            locality = v(address, "locality");
+            zip4 = v(address, "zip4");
+            zip3 = v(address, "zip3");
+            postalLocality = v(address, "postalLocality");
+            GenAddressNo = v(address, "generatedAddressCode");
+        } else {
+            countryDescriptionF = v(address, "foreignCountry");
+            addressF = v(address, "foreignGenericAddress");
+            cityF = v(address, "foreignCity");
+            regionF = v(address, "foreignRegion");
+            localityF = v(address, "foreignLocality");
+            postalCodeF = v(address, "foreignPostalCode");
+            GenAddressNoF = v(address, "generatedAddressCode");
+        }
+        isdataLoaded = true;
+    }
+    
+    
+    private static String v(java.util.Map<String, String> m, String key){
+        String s = m.get(key);
+        return null == s ? "" : s;
+    }
+    
+    
+    /**
+     * Indica se a morada foi obtida através do serviço de leitura remota (true) ou lida do chip (false)
+     * @return true se obtida online
+     */
+    public boolean isRemote(){
+        return remote;
     }
 
     /**

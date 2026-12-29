@@ -26,41 +26,23 @@ package org.poreid.config;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import javax.xml.bind.annotation.XmlAccessType;
-import javax.xml.bind.annotation.XmlAccessorType;
-import javax.xml.bind.annotation.XmlElement;
-import javax.xml.bind.annotation.XmlRootElement;
-import javax.xml.bind.annotation.XmlType;
-import javax.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
 
 /**
  *
  * @author POReID
  */
 
-@XmlRootElement
-@XmlAccessorType(XmlAccessType.FIELD)
-@XmlType(propOrder = {"supportedSmartCards", "smartCardReaders", "locale", "externalPinCache", "timedInteraction", "cacheThreshold"})
 public class Configuration {
-    @XmlJavaTypeAdapter(POReIDSupportedSmarCardsMapAdapter.class)
-    @XmlElement(name = "poreid-supported-smartcards", required = true)
     private Map<String, POReIDSupportedSmartCardProperties> supportedSmartCards = new HashMap<>();
    
-    @XmlElement(name = "smartcard-pinpad-readers", required = true)
     private SmartCardPinPadReaders smartCardReaders;
     
-    @XmlJavaTypeAdapter(LocaleAdapter.class)
-    @XmlElement(name = "default-locale", required = true)
     private Locale locale;
     
-    @XmlJavaTypeAdapter(PinCacheAdapter.class)
-    @XmlElement(name = "allow-external-pin-caching", required = true)
     private Boolean externalPinCache;
     
-    @XmlElement(name = "timed-interaction", required = true)
     private TimedInteraction timedInteraction;
     
-    @XmlElement(name = "cache-threshold")
     private int cacheThreshold; 
 
     

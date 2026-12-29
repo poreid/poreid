@@ -40,12 +40,14 @@ public final class POReIDPrivateKey implements PrivateKey {
     private final POReIDSmartCard eIDCard;
     private final PkAlias pkAlias;
     private final byte[] pin;
+    private final String algorithm;
     
     
     public POReIDPrivateKey(final POReIDSmartCard eIDCard, PkAlias alias, byte[] pin) {
         this.eIDCard = eIDCard;
         this.pkAlias = alias;
         this.pin = (POReIDConfig.isExternalPinCachePermitted()) ? pin : null;
+        this.algorithm = keyAlgorithm(eIDCard);
     }
     
     
@@ -53,12 +55,26 @@ public final class POReIDPrivateKey implements PrivateKey {
         this.eIDCard = eIDCard;
         this.pkAlias = alias;
         this.pin = pin;
+        this.algorithm = keyAlgorithm(eIDCard);
+    }
+    
+    
+    /**
+     * Algoritmo das chaves do cartão: RSA (CC 1.0) ou EC (CC 2.0)
+     * @param card cartão
+     * @return "RSA" ou "EC"
+     */
+    static String keyAlgorithm(final POReIDSmartCard card) {
+        if (card instanceof org.poreid.cc.CitizenCard && ((org.poreid.cc.CitizenCard) card).isCC2()) {
+            return POReIDConfig.EC;
+        }
+        return POReIDConfig.RSA;
     }
     
     
     @Override
     public String getAlgorithm() {
-        return POReIDConfig.RSA;
+        return algorithm;
     }
 
     
