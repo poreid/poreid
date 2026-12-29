@@ -21,7 +21,7 @@ Num projeto com maven basta adicionar
 
 ## Versão 2.0.0 - Cartão de Cidadão 2.0 e Java moderno
 
-Funcionalidades portadas do middleware oficial [autenticacao.gov](https://github.com/amagovpt/autenticacao.gov):
+Funcionalidades portadas do middleware oficial [autenticacao.gov](https://github.com/amagovpt/autenticacao.gov), distribuídas, como todo o POReID, sob a licença MIT ([LICENSE.txt](poreid/LICENSE.txt)):
 
 * **Cartão de Cidadão 2.0** (applet IAS v5, emitido desde 2024) - classe `org.poreid.cc.ias5.IAS5Card`:
   * dados de identificação (DG13 em ASN.1), MRZ (DG1), fotografia (DG2, jpeg2000), SOD e chave pública EC do cartão;
